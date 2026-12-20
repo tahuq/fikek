@@ -25,7 +25,7 @@ Zero dependencies; requires Python 3.10 or newer.
 ## Quick start
 
 ```sh
-python -m fikek sample.exif
+python3 src/main.py sample.exif
 ```
 
 From code:
