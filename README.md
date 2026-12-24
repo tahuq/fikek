@@ -1,105 +1,97 @@
 # fikek
 
-fikek validates image metadata for orientation tag and reports problems in a stable, sortable format.
+fikek is a TypeScript utility that inspects media types for boundary scan issues and returns a precise exit code.
 
-Orientation tag checks for image metadata (python, single file, no dependencies)
+fikek - boundary scan for media types, in TypeScript
 
+## More docs
 
-## Documentation
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about orientation tag
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/tahuq/fikek/releases) and [wiki](https://github.com/tahuq/fikek/wiki)
-
-## Setup
+## Running it
 
 ```sh
-pip install git+https://github.com/tahuq/fikek
-```
-
-Zero dependencies; requires Python 3.10 or newer.
-
-## Quick start
-
-```sh
-python3 src/main.py sample.exif
+npx fikek sample.mime
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--json", "sample.exif"])
-raise SystemExit(code)
+process.exitCode = run(["--fail-fast", "sample.mime"]);
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Command-line options
+## Motivation
+
+The short version: browsers sniff content and may ignore a declared type unless nosniff is set. Also, type and subtype are case-insensitive, parameter values may not be.
+
+## Getting it
+
+```sh
+npm install github:tahuq/fikek
+```
+
+Single file, standard library only. Works on Node 20 or newer.
+
+## What it catches
+
+- File extensions map to types differently across operating systems.
+- Multipart boundaries must not appear inside any part body.
+- Parameters like charset are part of the media type and change its meaning.
+- Application/octet-stream is the safe default for unknown binary data.
+
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--from-stdin` | take input on standard input |
-| `--first N` | check only the first N tags |
-| `--stop` | halt after the first failing check |
-| `--apply` | write fixes to a new file |
-| `--no-output` | only the exit status matters |
+| `--silent` | suppress output; rely on the exit code |
+| `--fail-fast` | stop at the first finding |
+| `-` | read from stdin |
+| `--write` | save a repaired copy as <input>.fixed |
 
-## The problem
+## Known gaps
 
-Resizing tools often drop metadata silently. That alone justifies a check. Add the fact that metadata can leak location and device details when images are shared.
+Only the common dialects are covered; exotic ones are reported as unknown.
 
-## Checks
+## Questions
 
-- GPS coordinates in EXIF are rationals in degrees, minutes and seconds.
-- EXIF date-times have no time zone unless the offset tags are present.
-- XMP and IPTC can hold conflicting values for the same field.
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
 
-## Common questions
-
-**Large inputs?**
-It reads tags incrementally, so memory use stays low.
-
-**Same input, same output?**
-Yes, byte for byte.
-
-**CI friendly?**
-Yes; exit status plus optional JSON.
+**Does it work in pipelines?**
+That is the main use. Check the exit code, or parse the ndjson.
 
 
-## Reporting issues
+## Helping out
 
-Pull requests should add a test that fails before the fix.
+If it mis-reports something, attach the input; that is all I need.
 
-## Reference
+## Notes on media types
 
-Resizing tools often drop metadata silently. Metadata can leak location and device details when images are shared. GPS coordinates in EXIF are rationals in degrees, minutes and seconds. EXIF date-times have no time zone unless the offset tags are present. XMP and IPTC can hold conflicting values for the same field. EXIF orientation means stored pixels may be rotated relative to display.
+Browsers sniff content and may ignore a declared type unless nosniff is set. Type and subtype are case-insensitive, parameter values may not be. File extensions map to types differently across operating systems. Multipart boundaries must not appear inside any part body. Parameters like charset are part of the media type and change its meaning. Application/octet-stream is the safe default for unknown binary data.
 
-## Example run
+## Sample output
 
 ```
-[OK] fikek tag=1 resizing tools often drop metadata silently
-[FIXABLE] fikek tag=2 metadata can leak location and device details when images ar
-[FIXABLE] fikek tag=3 GPS coordinates in EXIF are rationals in degrees, minutes an
-[OK] fikek tag=4 EXIF date-times have no time zone unless the offset tags are
-[FIXABLE] fikek tag=5 XMP and IPTC can hold conflicting values for the same field
-[OK] fikek tag=6 EXIF orientation means stored pixels may be rotated relative
-[OK] fikek tag=7 resizing tools often drop metadata silently
-[WARN] fikek tag=8 metadata can leak location and device details when images ar
+fikek [repair] type #1: browsers sniff content and may ignore a declared type unless
+fikek [repair] type #2: type and subtype are case-insensitive, parameter values may 
+fikek [repair] type #3: file extensions map to types differently across operating sy
+fikek [pass] type #4: multipart boundaries must not appear inside any part body
+fikek [pass] type #5: parameters like charset are part of the media type and chang
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Everything is a command-line option. Unclear input is flagged rather than interpreted. Stable ordering of results.
+Strict by default, with flags to loosen. Ambiguity is reported, never guessed. Findings go to stdout, diagnostics to stderr.
 
-## Releases
+## History
 
-- 0.1.0 published as a GitHub release.
+- main: work in progress.
